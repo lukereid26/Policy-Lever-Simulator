@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keys We’ll Never Hold: Policy Simulator (v10)</title>
+  <style>
+    :root{ --bg:#ffffff; --fg:#111; --muted:#6b7280; --accent:#d11; --good:#10b981; --warn:#f59e0b;}
+    html,body{margin:0;padding:0;background:var(--bg);color:var(--fg);font-family: system-ui, -apple-system, Segoe UI, Roboto, Inter, Arial, sans-serif;}
+    .wrap{max-width:920px;margin:24px auto;padding:24px}
+    h1{font-size:clamp(24px,4vw,34px);line-height:1.15;margin:0 0 12px}
+    h2{font-size:clamp(18px,3vw,22px);margin:18px 0 8px}
+    p{line-height:1.5;margin:8px 0}
+    .card{border:1px solid #e5e7eb;border-radius:16px;padding:18px;background:#fff;box-shadow:0 4px 14px rgba(0,0,0,.04);margin:12px 0}
+    .cta{display:flex;gap:12px;align-items:flex-start;padding:12px;border-radius:14px;background:#f9fafb;border:1px dashed #e5e7eb;margin:10px 0}
+    .cta button{background:#111;color:#fff;border:0;border-radius:10px;padding:8px 12px;cursor:pointer}
+    .small{font-size:12px;color:var(--muted)}
+    .grid{display:grid;gap:16px;grid-template-columns:1fr}
+    @media(min-width:860px){ .grid{grid-template-columns:1.1fr .9fr} }
+    .outcomes{display:grid;grid-template-columns:1fr;gap:10px}
+    @media(min-width:640px){ .outcomes{grid-template-columns:1fr 1fr 1fr} }
+    .tile{border:1px solid #e5e7eb;border-radius:14px;padding:14px;text-align:center}
+    .lab{font-size:12px;color:var(--muted);margin-bottom:4px}
+    .val{font-size:24px;font-weight:800;margin-top:2px}
+    .good{color:var(--good)}
+    .btnbar{display:flex;flex-wrap:wrap;gap:10px;margin-top:8px}
+    .secondary{background:#fff;color:#111;border:1px solid #e5e7eb}
+    .labeltag{display:block; font-size:12px; margin-top:4px; color:var(--muted)}
+    .labeltag.good{color:var(--good); font-weight:700}
+    .arrows{display:inline-block; letter-spacing:4px; margin-top:2px}
+    .arrowIcon{font-size:24px; font-weight:800; color:var(--good)}
+    .disclaimer{background:#FFF7ED;border:1px dashed var(--warn);color:#92400e;padding:10px 14px;border-radius:12px;font-size:13px;margin:0 auto 16px;max-width:920px}
+    .foot{font-size:12px;color:var(--muted);margin-top:10px}
+  </style>
+</head>
+<body>
+  <div class="disclaimer">DISCLAIMER!!! this is not actually 100% accurate, don't take this as the definite truth, it's just a bit of fun.</div>
+  <div class="wrap">
+    <h1>Keys We’ll Never Hold <span class="pill">Policy Simulator</span></h1>
+    <p>Toggle each of our policy calls to action and watch the forecast change! Arrows point to improvement. This shows <b>direction</b>, not exact predictions.</p>
+
+    <div class="grid">
+      <div class="card">
+        <h2>4 Calls to Action</h2>
+
+        <div class="cta">
+          <button id="p1">Off</button>
+          <div>
+            <div><b>1) Increase Urban Density</b> - Build higher-density homes where people already live: townhouses and small apartments near buses, trains, and shops.</div>
+            <div class="small">More homes in high-demand areas -> less shortage and pressure.</div>
+          </div>
+        </div>
+
+        <div class="cta">
+          <button id="p2">Off</button>
+          <div>
+            <div><b>2) First Homes First</b> - Give first-home buyers a fair shot over speculators.</div>
+            <div class="small">Fairer lending and auctions -> more first-home wins.</div>
+          </div>
+        </div>
+
+        <div class="cta">
+          <button id="p3">Off</button>
+          <div>
+            <div><b>3) Fair Rents Now</b> - Warm, secure homes with longer leases and predictable increases.</div>
+            <div class="small">Stability while saving -> fewer setbacks.</div>
+          </div>
+        </div>
+
+        <div class="cta">
+          <button id="p4">Off</button>
+          <div>
+            <div><b>4) No Empty Homes</b> - Homes are for living in: bring long-empty houses back into use.</div>
+            <div class="small">More homes available fast.</div>
+          </div>
+        </div>
+
+        <div class="btnbar">
+          <button id="allOn">Turn All On</button>
+          <button id="allOff" class="secondary">Turn All Off</button>
+          <button id="share" class="secondary">Share Settings</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Forecast</h2>
+        <div class="outcomes">
+          <div class="tile">
+            <div class="lab">House prices trend</div>
+            <div class="val" id="priceVal"><span class="arrows" id="priceArrows"></span><span class="labeltag" id="priceLabel">Neutral</span></div>
+          </div>
+          <div class="tile">
+            <div class="lab">Rents trend</div>
+            <div class="val" id="rentVal"><span class="arrows" id="rentArrows"></span><span class="labeltag" id="rentLabel">Neutral</span></div>
+          </div>
+          <div class="tile">
+            <div class="lab">Years to 20% deposit</div>
+            <div class="val" id="yearsVal">~10 years<span class="labeltag" id="yearsLabel">Neutral</span><div class="arrows" id="yearsArrows"></div></div>
+          </div>
+        </div>
+        <p id="summary" class="foot">All policies are off. Turn them on to see improvements.</p>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Default: everything OFF
+    const state = { p1:false, p2:false, p3:false, p4:false };
+
+    const labels = ['Neutral','Slightly better','Better','Even better','Best'];
+
+    // Simple years model: baseline 10; each policy ON reduces by 0.75 years; snaps to 0.5; minimum 6.5
+    function yearsFor(count){
+      let y = 10 - count*0.75;
+      y = Math.max(6.5, Math.min(12, y));
+      const snapped = Math.round(y*2)/2;
+      return snapped;
+    }
+
+    function arrowsHTML(count){
+      let s = '';
+      for(let i=0;i<count;i++){ s += '<span class="arrowIcon">↓</span>'; }
+      return s;
+    }
+
+    // Init buttons
+    ['p1','p2','p3','p4'].forEach(k=>{
+      const btn = document.getElementById(k);
+      btn.onclick = ()=>{ state[k] = !state[k]; btn.textContent = state[k] ? 'On' : 'Off'; render(); };
+    });
+    document.getElementById('allOn').onclick = ()=>{ ['p1','p2','p3','p4'].forEach(k=>{ state[k]=true; document.getElementById(k).textContent='On'; }); render(); };
+    document.getElementById('allOff').onclick = ()=>{ ['p1','p2','p3','p4'].forEach(k=>{ state[k]=false; document.getElementById(k).textContent='Off'; }); render(); };
+    document.getElementById('share').onclick = async ()=>{
+      const params = new URLSearchParams();
+      ['p1','p2','p3','p4'].forEach(k=> params.set(k, state[k]?'1':'0'));
+      const url = location.origin + location.pathname + '?' + params.toString();
+      try{ await navigator.clipboard.writeText(url); alert('Link copied'); }catch(e){ alert(url); }
+    };
+
+    function render(){
+      const on = ['p1','p2','p3','p4'].filter(k=>state[k]).length;
+
+      // Update arrows and labels for all three tiles (same count-based logic for clarity)
+      document.getElementById('priceArrows').innerHTML = arrowsHTML(on);
+      document.getElementById('rentArrows').innerHTML  = arrowsHTML(on);
+      document.getElementById('yearsArrows').innerHTML = arrowsHTML(on);
+
+      const label = labels[on];
+      const goodClass = on>0 ? 'labeltag good' : 'labeltag';
+
+      document.getElementById('priceLabel').textContent = label;
+      document.getElementById('rentLabel').textContent  = label;
+      document.getElementById('yearsLabel').textContent = label;
+      document.getElementById('priceLabel').className = goodClass;
+      document.getElementById('rentLabel').className  = goodClass;
+      document.getElementById('yearsLabel').className = goodClass;
+
+      // Years
+      const y = yearsFor(on);
+      const yearsVal = document.getElementById('yearsVal');
+      yearsVal.childNodes[0].nodeValue = `~${y} years`;
+
+      const summary = on===0 ? 'All policies are off. No change.' :
+                      on===4 ? 'Best combo: four strong improvements.' :
+                      `${on} of 4 policies on: improvement.`;
+      document.getElementById('summary').textContent = summary;
+    }
+
+    // Initial render with everything OFF
+    render();
+  </script>
+</body>
+</html>
